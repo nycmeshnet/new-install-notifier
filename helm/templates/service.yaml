@@ -5,11 +5,11 @@ metadata:
   labels:
     {{- include "new-install-notifier.labels" . | nindent 4 }}
 spec:
-  type: NodePort
+  # Inert until MeshDB moves to prod3; it is only reached in-cluster then.
+  type: ClusterIP
   ports:
     - port: {{ .Values.service.port }}
       targetPort: {{ .Values.service.port }}
-      nodePort: 30002
       protocol: TCP
       name: http
   selector:
