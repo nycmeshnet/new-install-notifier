@@ -10,7 +10,22 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 with open("channels.json") as f:
 	channels = json.load(f)
 
-slack = App(token=os.environ.get("SLACK_BOT_TOKEN"))
+
+def secret(name):
+    """Return a secret by env var name.
+
+    On prod3 the OpenBao agent injector writes the secret to a file and the
+    chart sets <NAME>_FILE to that path, so nothing secret ends up in the pod
+    spec. Falls back to the plain env var for local runs.
+    """
+    path = os.environ.get(f"{name}_FILE")
+    if path:
+        with open(path) as f:
+            return f.read().strip()
+    return os.environ.get(name)
+
+
+slack = App(token=secret("SLACK_BOT_TOKEN"))
 
 app = Flask(__name__)
 
@@ -46,7 +61,7 @@ def webhook():
 
         headers = {
             "accept": "application/json",
-            "Authorization": "Token " + os.environ.get("MESHDB_API_KEY"),
+            "Authorization": "Token " + secret("MESHDB_API_KEY"),
         }
 
         members_url = f"https://db.nycmesh.net/api/v1/members/{member_id}/"

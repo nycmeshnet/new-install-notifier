@@ -5,9 +5,6 @@ image:
   pullPolicy: IfNotPresent
   tag: latest
 
-imageCredentials:
-  registry: docker.io
-
 imagePullSecrets: []
 # This is to override the chart name.
 nameOverride: ""
@@ -19,10 +16,45 @@ podLabels: {}
 service:
   port: 5000
 
+# Secrets live in OpenBao (bao.mesh.nycmesh.net). The agent injector already
+# running in the cluster renders each secret into an ephemeral volume at
+# /vault/secrets/<name> before the container starts, so nothing secret is ever
+# in git, in CI, or in a Kubernetes Secret. Bootstrap the KV path, policy and
+# Kubernetes-auth role with scripts/openbao_bootstrap_new_install_notifier.sh.
+openbao:
+  enabled: true
+  # OpenBao Kubernetes-auth role bound to this chart's ServiceAccount.
+  role: prod3-new-install-notifier
+  # KV v2 path the agent reads. OpenBao's kv2 API path is <mount>/data/<path>.
+  secretPath: kv/data/prod3/new-install-notifier
+  # The injector mounts its shared emptyDir here in the container.
+  secretVolumePath: /vault/secrets
+  # name -> consul-template rendering the raw value to a file of that name.
+  # These are consumed by the agent, not by Helm, so the {{ }} blocks are safe.
+  secrets:
+    meshdb_api_key: |
+      {{- with secret "kv/data/prod3/new-install-notifier" -}}
+      {{ .Data.data.meshdb_api_key }}
+      {{- end }}
+    slack_bot_token: |
+      {{- with secret "kv/data/prod3/new-install-notifier" -}}
+      {{ .Data.data.slack_bot_token }}
+      {{- end }}
+    slack_app_token: |
+      {{- with secret "kv/data/prod3/new-install-notifier" -}}
+      {{ .Data.data.slack_app_token }}
+      {{- end }}
+
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  # Set explicitly: the OpenBao Kubernetes-auth role is bound to this name.
+  name: "new-install-notifier"
+
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
+  # choice for the chart author. If you do want to specify resources, uncomment the following
   # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
   # limits:
   #   cpu: 100m
